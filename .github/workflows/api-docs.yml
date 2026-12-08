@@ -142,7 +142,7 @@ jobs:
     needs: assemble
     # Forks build the site but never publish it; a single-version manual run is
     # never published either, since a deployment replaces the whole site.
-    if: ${{ github.repository == 'odedevs/ode' && !inputs.tag }}
+    if: ${{ github.repository == 'vaillancourt/ode-docs-sandbox' && !inputs.tag }}
     runs-on: ubuntu-latest
     permissions:
       pages: write
