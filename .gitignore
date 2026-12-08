@@ -3,6 +3,7 @@
 *.la
 *.lo
 *.o
+.claude/
 .deps/
 .libs/
 aclocal.m4
