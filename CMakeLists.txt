@@ -47,6 +47,8 @@ cmake_dependent_option(ODE_WITH_LIBCCD_CONVEX_CONVEX "Use libccd for convex-conv
 cmake_dependent_option(ODE_WITH_LIBCCD_CONVEX_CYL "Use libccd for convex-cylinder." ON "ODE_WITH_LIBCCD" OFF)
 cmake_dependent_option(ODE_WITH_LIBCCD_CONVEX_SPHERE "Use libccd for convex-sphere." ON "ODE_WITH_LIBCCD" OFF)
 cmake_dependent_option(ODE_WITH_LIBCCD_SYSTEM "Use system libccd." OFF "ODE_WITH_LIBCCD" OFF)
+cmake_dependent_option(ODE_DOC_FIGURES "Build doc_figures, which renders the figures of the manual." OFF "ODE_WITH_DEMOS" OFF)
+option(ODE_DOC_EPUB "Add doc_epub, which writes the manual as an EPUB book (needs Python 3 and pandoc)." OFF)
 
 if(CMAKE_SIZEOF_VOID_P EQUAL 4)
 	option(ODE_DOUBLE_PRECISION "Use double-precision math." OFF)
@@ -894,6 +896,44 @@ if(ODE_WITH_DEMOS)
 			target_link_libraries(${DEMO} m)
 		endif()
 	endforeach()
+
+	# Renders the figures of the manual into docs/images.
+	if(ODE_DOC_FIGURES)
+		set(DOC_FIGURES_SRC docs/figures/figures.cpp)
+		if(WIN32)
+			if(NOT BUILD_SHARED_LIBS)
+				list(APPEND DOC_FIGURES_SRC ${DRAWSTUFF_RSRC})
+			endif()
+			add_executable(doc_figures WIN32 ${DOC_FIGURES_SRC})
+			if(MSVC)
+				set_target_properties(doc_figures PROPERTIES LINK_FLAGS /ENTRY:mainCRTStartup)
+			endif()
+		else()
+			add_executable(doc_figures ${DOC_FIGURES_SRC})
+		endif()
+		target_compile_definitions(doc_figures PRIVATE -DODE_FIGURES_OUTPUT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/docs/images")
+		target_include_directories(doc_figures PRIVATE ${OPENGL_INCLUDE_DIRS})
+		target_link_libraries(doc_figures drawstuff ${OPENGL_LIBRARIES})
+	endif()
+endif()
+
+# Writes the manual as an EPUB book, ode-manual.epub in the build directory.
+if(ODE_DOC_EPUB)
+	if(CMAKE_VERSION VERSION_LESS 3.12)
+		message(FATAL_ERROR "ODE_DOC_EPUB needs CMake 3.12 or later.")
+	endif()
+	find_package(Python3 REQUIRED COMPONENTS Interpreter)
+	find_program(PANDOC_EXECUTABLE pandoc)
+	if(NOT PANDOC_EXECUTABLE)
+		message(FATAL_ERROR "ODE_DOC_EPUB needs pandoc: install it, or set PANDOC_EXECUTABLE to its path.")
+	endif()
+	add_custom_target(
+		doc_epub
+		COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/docs/epub/manual_epub.py
+			--pandoc ${PANDOC_EXECUTABLE} --version ${ODE_VERSION} ${CMAKE_CURRENT_BINARY_DIR}/ode-manual.epub
+		COMMENT "Writing the manual to ode-manual.epub"
+		VERBATIM
+	)
 endif()
 
 if(ODE_WITH_TESTS)
