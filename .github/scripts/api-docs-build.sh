@@ -36,6 +36,18 @@ trap 'rm -rf "$work"' EXIT
 # numbers.
 git archive "$ref" include/ode CMakeLists.txt | tar -x -C "$work"
 
+# SANDBOX ONLY: a version that has the manual (docs/manual) is built with its
+# own Doxygen configuration and main page, plus the manual and its figures.
+doxyfile=$src/ode/doc/Doxyfile.in
+maindox=$src/ode/doc/main.dox
+manual=
+if git cat-file -e "$ref:docs/manual" 2> /dev/null; then
+	git archive "$ref" docs/manual docs/images ode/doc/Doxyfile.in ode/doc/main.dox | tar -x -C "$work"
+	doxyfile=$work/ode/doc/Doxyfile.in
+	maindox=$work/ode/doc/main.dox
+	manual=$work/docs
+fi
+
 cmake_version() {
 	tr -d '\r' < "$work/CMakeLists.txt" | sed -n "s/^set(VERSION_$1 \([0-9]*\))\$/\1/p"
 }
@@ -75,10 +87,16 @@ native_path() {
 # file paths shown in the docs start at include/ode.
 mkdir -p "$work/out"
 {
-	cat "$src/ode/doc/Doxyfile.in"
+	cat "$doxyfile"
 	echo "PROJECT_NUMBER   = \"$label\""
 	echo "PROJECT_LOGO     = \"$(native_path "$src/web/ODElogo.png")\""
-	echo "INPUT            = \"$(native_path "$work/include/ode")\" \"$(native_path "$src/ode/doc/main.dox")\""
+	if [ -n "$manual" ]; then
+		echo "INPUT            = \"$(native_path "$work/include/ode")\" \"$(native_path "$maindox")\" \"$(native_path "$manual/manual")\""
+		echo "IMAGE_PATH       = \"$(native_path "$manual/images")\""
+		echo "EXCLUDE_PATTERNS = */odecpp*.h"
+	else
+		echo "INPUT            = \"$(native_path "$work/include/ode")\" \"$(native_path "$maindox")\""
+	fi
 	echo "OUTPUT_DIRECTORY = \"$(native_path "$work/out")\""
 	echo "HTML_OUTPUT      = html"
 	echo "QUIET            = YES"

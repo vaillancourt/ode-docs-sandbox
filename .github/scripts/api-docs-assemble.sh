@@ -18,7 +18,8 @@ fi
 cd "$1"
 
 release='^[0-9]+\.[0-9]+(\.[0-9]+)?$'
-folders=$(find . -mindepth 1 -maxdepth 1 -type d ! -name latest -printf '%f\n')
+# SANDBOX ONLY: manual-preview/ is published but left out of the index.
+folders=$(find . -mindepth 1 -maxdepth 1 -type d ! -name latest ! -name manual-preview -printf '%f\n')
 releases=$(grep -E "$release" <<< "$folders" | sort -Vr || true)
 branches=$(grep -Ev "$release" <<< "$folders" | sort || true)
 latest=$(head -n 1 <<< "$releases")

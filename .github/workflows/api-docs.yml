@@ -74,6 +74,10 @@ jobs:
               fi
             done
             entry "origin/$DEFAULT_BRANCH" "$DEFAULT_BRANCH"
+            # SANDBOX ONLY: the manual preview, from the manual-preview branch.
+            if git rev-parse -q --verify refs/remotes/origin/manual-preview > /dev/null; then
+              entry "origin/manual-preview" "manual-preview"
+            fi
           fi
         } | jq -sc . > matrix.json
         cat matrix.json
@@ -105,6 +109,22 @@ jobs:
         REF: ${{ matrix.ref }}
         NAME: ${{ matrix.name }}
       run: bash .github/scripts/api-docs-build.sh "$REF" "site/$NAME" "$NAME"
+
+    # SANDBOX ONLY: the manual as an EPUB book, next to the preview's HTML. A
+    # failure here leaves the HTML preview in place.
+    - name: '📖 Write the EPUB'
+      if: ${{ matrix.name == 'manual-preview' }}
+      continue-on-error: true
+      env:
+        REF: ${{ matrix.ref }}
+        NAME: ${{ matrix.name }}
+      run: |
+        curl -sSLo "$RUNNER_TEMP/pandoc.deb" https://github.com/jgm/pandoc/releases/download/3.14/pandoc-3.14-1-amd64.deb
+        echo "dedb81f20345b76d7168ba551d90abceb707977fece789a79874094fe3833915  $RUNNER_TEMP/pandoc.deb" | sha256sum -c -
+        sudo apt-get install -y --no-install-recommends "$RUNNER_TEMP/pandoc.deb"
+        mkdir "$RUNNER_TEMP/epub"
+        git archive "$REF" docs | tar -x -C "$RUNNER_TEMP/epub"
+        python3 "$RUNNER_TEMP/epub/docs/epub/manual_epub.py" "site/$NAME/ode-manual.epub"
 
     - name: '📤 Upload'
       uses: actions/upload-artifact@v7
